@@ -467,6 +467,24 @@ void plat_usb_play_gain(uint32_t q12);
 #define PLAT_USB_CH (FM1B_UAC_CH - 2)
 #define PLAT_USB_CH_STRIDE FM1B_UAC_CH
 int16_t *plat_usb_ch(uint32_t off, uint32_t *run);
+/* the USB audio input's own health (FM1B_UAC; felucca-bsp's usb.c uac): the stream's counters as they stand,
+ * for an app watching the cable's other end — the packets out, the ring's fill range the packets saw, the
+ * underruns (the ring ran dry: a packet held the last frame, a crackle in the recording) and overruns (the
+ * ring was full: a render's frames dropped), and the packet pattern's trim against the host's ms (the FM-1's
+ * 44.1 kHz crystal against the host's consumption, 1/100000 frames a ms: the buffer's trend, as the stream
+ * measures it). Main loop; the writers are the USB poll's interrupt, and every field is a 32-bit count or a
+ * 16-bit trim, read whole. starts 0 until a stream has run (no computer has recorded): the rest is then
+ * meaningless. Zeroed without the USB audio input. */
+typedef struct {
+    uint32_t starts;         /* streams started (the host selected the audio interface) */
+    uint32_t pkts;           /* packets sent from the ring since boot (a sample-rate change restarts them) */
+    uint32_t underruns;      /* packets the ring ran dry on */
+    uint32_t overruns;       /* renders the ring was full for */
+    uint32_t fill_lo;        /* the least ring fill a packet found, frames in hand (the stream's window) */
+    uint32_t fill_hi;        /* the greatest */
+    int32_t trim;            /* the pattern's rate against the host's ms, 1/100000 frames a ms (about +-450 ppm) */
+} plat_uac_stats;
+void plat_uac_stats_get(plat_uac_stats *out);
 
 /* the keys' velocity and pressure (an app with APP_KEY_SENSE): on, the scan reads the keys on the analog rows and
  * hands each reading to the app (app_key_sample, app_key_probe); off by default */
